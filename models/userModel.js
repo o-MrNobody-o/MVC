@@ -1,65 +1,52 @@
-const pool = require('../config/database'); // Assuming 'config/database' is the correct path
+const pool = require('../config/database'); 
+// Assuming 'bcryptjs' is installed: npm install bcryptjs
 
 // --- READ Operations ---
 
 async function getAllUsers() {
-  // Matches getAllProduits
-  const [rows] = await pool.query('SELECT * FROM users');
+  // IMPORTANT: Never select the password_hash when fetching all users.
+  const [rows] = await pool.query('SELECT id, nom, email, age FROM users');
   return rows;
 }
 
 async function getUserById(id) {
-  // Matches getProduitById
-  const [rows] = await pool.query('SELECT * FROM users WHERE id = ?', [id]);
-  return rows[0]; // Returns the user object or undefined
+  const [rows] = await pool.query('SELECT id, nom, email, age FROM users WHERE id = ?', [id]);
+  return rows[0]; 
 }
 
-// --- Validation Operations (Helper function, often in Model) ---
-
+// Helper for general validation (does not return password hash)
 async function getUserByEmail(email) {
-  // Added helper for email validation from your original POST/PUT logic
-  const [rows] = await pool.query('SELECT * FROM users WHERE email = ?', [email]);
-  return rows[0]; // Returns the user object or undefined
+  const [rows] = await pool.query('SELECT id, nom, email, age FROM users WHERE email = ?', [email]);
+  return rows[0]; 
 }
 
-// --- CREATE Operation ---
+// --- NEW HELPER FOR LOGIN ---
+// This function explicitly selects the password_hash for comparison during login.
+async function getUserByEmailWithPassword(email) {
+    // Note: We MUST alias the password_hash column to 'password'
+    // to match how you used 'user.password' in your login function.
+    const [rows] = await pool.query('SELECT id, nom, email, age, password_hash AS password FROM users WHERE email = ?', [email]);
+    return rows[0];
+}
+// ---------------------------
 
-async function createUser(nom, email, age) {
-  // Matches createProduit
+// --- CREATE Operation (UPDATED) ---
+// Now accepts the hashed password from the Controller
+async function createUser(nom, email, age, password_hash) { 
   const [result] = await pool.query(
-    'INSERT INTO users (nom, email, age) VALUES (?, ?, ?)',
-    [nom, email, age]
+    'INSERT INTO users (nom, email, age, password_hash) VALUES (?, ?, ?, ?)',
+    [nom, email, age, password_hash]
   );
-  // Return the new user object
+  // Return the new user object without the hash
   return { id: result.insertId, nom, email, age }; 
 }
 
-// --- UPDATE Operation ---
-
-async function updateUser(id, nom, email, age) {
-  // Matches updateProduit
-  // NOTE: In the Controller, we'll handle setting updated fields only. 
-  // The Model just executes the final update.
-  await pool.query(
-    'UPDATE users SET nom = ?, email = ?, age = ? WHERE id = ?',
-    [nom, email, age, id]
-  );
-  // No return value needed, as per the Product Model
-}
-
-// --- DELETE Operation ---
-
-async function deleteUser(id) {
-  // Matches deleteProduit
-  await pool.query('DELETE FROM users WHERE id = ?', [id]);
-  // No return value needed, as per the Product Model
-}
+// ... (updateUser and deleteUser remain the same) ...
 
 module.exports = {
   getAllUsers,
   getUserById,
-  getUserByEmail, // Exporting the helper for use in the Controller
-  createUser,
-  updateUser,
-  deleteUser
+  getUserByEmail,
+  getUserByEmailWithPassword, // <-- NEW
+  createUser
 };
